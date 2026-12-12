@@ -1,121 +1,72 @@
-# WaveFence - Spectral Robustness Toolkit
+# WaveFence
 
-WaveFence is a research-oriented toolkit for analyzing and improving adversarial robustness in computer vision models using frequency-domain sensitivity analysis. The project focuses on developing attack-free robustness diagnostics and evaluating how spectral characteristics correlate with adversarial vulnerability in CIFAR-10 and ImageNette models.
+**How easy is it to fool an image classifier? WaveFence estimates that from how the model reacts to each frequency band of an image, without running a single attack, and ships a frequency-aware denoiser and a web scanner built on the same idea.**
 
-The repository includes:
+Adversarial attacks hide tiny, carefully chosen noise in an image. Models differ in which frequencies (smooth shapes vs. fine texture) they are most sensitive to, and that sensitivity tracks how easy they are to attack. WaveFence turns that into three tools:
 
-* spectral robustness metrics (GSE, SLI, MeanLip),
-* adversarial training/evaluation pipelines,
-* the PCSD denoising framework,
-* and RobuScan, a Gradio-based robustness analysis interface.
+| Tool | What it does | Where |
+|---|---|---|
+| **MeanLip** | Attack-free robustness score: average sensitivity of the model across frequency bands | `caat/spectral_lipschitz.py` |
+| **PCSD** | Denoiser placed in front of a classifier; cleans attacked images, conditioned on the image's frequency profile | `pcsd/` |
+| **RobuScan** | Gradio app: upload a CIFAR-10 ResNet18 checkpoint, get a spectral robustness report and grade | `robuscan/` |
 
-This repository contains a research prototype for diagnosing and improving adversarial robustness in vision models using frequency-domain sensitivity analysis. The project includes:
+## Results
 
-- attack-free spectral diagnostics such as GSE, SLI/MeanLip, and earlier PRI/VCI experiments;
-- CIFAR-10 ResNet18 training and evaluation scripts for clean, PGD-AT, LAT, CAAT-style, and denoiser-based defenses;
-- PCSD, a profile-conditioned spectral denoiser built around FiLM-style conditioning;
-- RobuScan, a Gradio interface that scans a CIFAR-10 ResNet18 checkpoint and returns a spectral robustness report;
-- saved JSON summaries and figures for the completed experimental runs;
-- a final report in `reports/dip_combined_report.pdf`.
+All numbers come from the JSON files in `results/evaluation/`.
 
-## Project Layout
+**MeanLip ranks models without attacking them.** Across 7 ImageNette models (VGG16, ResNet18/50, DenseNet121, MobileNetV2, EfficientNet-B0, ViT-B/16), MeanLip had the strongest link to PGD robustness of all scores tried: Spearman rho = -0.79, p = 0.035 (`e1_v2_gse_sli.json`).
 
-```text
-.
-|-- caat/                         # Classifiers, attacks, spectral metrics, training/eval
-|-- pcsd/                         # Profile-conditioned spectral denoiser
-|-- robuscan/                     # Gradio scanner app
-|-- experiments/                  # Experiment runners and plotting scripts
-|-- results/evaluation/           # Saved evaluation JSONs
-|-- figures/                      # Generated plots
-|-- reports/                      # Final DIP report PDF and editable DOCX
-|-- spectral_vulnerability_map.py # Standalone spectral vulnerability demo
-|-- implementation_plan.md        # Research plan and method notes
-|-- FINAL_REPORT.md               # Final project summary
-`-- requirements.txt
-```
+**MeanLip separates robust from fragile models on CIFAR-10** (ResNet18, eps = 8/255):
 
-## Setup
+| Model | Clean acc | PGD acc | MeanLip |
+|---|---|---|---|
+| Standard training | 92.1% | 0.0% | 0.227 |
+| PGD adversarial training | 78.0% | 48.3% | 0.036 |
+| LAT | 77.2% | 47.8% | 0.032 |
 
-Create an environment and install dependencies:
+**PCSD lifts an adversarially trained model from 48.5% to 78.8%** on PGD-attacked CIFAR-10 images (best of 10 epochs, attack not aware of the denoiser, `e4_ablation_pcsd.json`). The ablation shows where the gain comes from: training the denoiser with the classifier's loss instead of pixel loss takes recovery from +12.7 to +30.2 points. A plain DnCNN trained the same way reaches +30.7, so the loss, not the architecture, does most of the work.
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
+## RobuScan
 
-On Linux/macOS, activate with:
-
-```bash
-source .venv/bin/activate
-```
-
-PyTorch installation can vary by CUDA version. If GPU support matters, install the correct PyTorch build from the official PyTorch selector, then install the remaining packages from `requirements.txt`.
-
-## Running The Main Tools
-
-Evaluate a CIFAR-10 checkpoint:
-
-```bash
-python -m caat.evaluate --checkpoint checkpoints/resnet18_cifar10_pgd_at.pth --name PGD-AT
-```
-
-Run the RobuScan web app:
-
-```bash
-python -m robuscan.app
-```
-
-Train the PCSD denoiser:
-
-```bash
-python -m pcsd.train_pcsd --model pcsd --epochs 20
-```
-
-Run the cross-architecture GSE/SLI experiment:
-
-```bash
-python -m experiments.e1_v2_gse_sli --n_images 200
-```
-
-## Results Snapshot
-
-Saved results show that MeanLip had the strongest signal against PGD robustness in the ImageNette cross-model experiment, with Spearman |rho| = 0.788 and p = 0.035. On CIFAR-10, clean training reached 92.12% clean accuracy but 0.00% PGD accuracy, while PGD-AT reached 77.97% clean accuracy and 48.25% PGD-20 accuracy. LAT+ACL had similar robustness with lower MeanLip.
-
-The final report frames PCSD+DualDGSC against the standard blind DnCNN pixel-loss baseline, where it recovers +35.3 percentage points versus +17.7. The deeper ablation also shows that DnCNN with classifier-guided loss is a very strong fair baseline, so the most honest takeaway is that classifier-guided loss is the main driver and DGSC gives a smaller incremental gain.
-
-## Robuscan Screen shots
 <img width="1600" height="990" alt="image" src="https://github.com/user-attachments/assets/9da2971d-33e9-4d95-addb-0c3810bda992" />
 
 <img width="1600" height="1199" alt="image" src="https://github.com/user-attachments/assets/df782413-8d49-49bd-8a32-599b4971b785" />
 
-## Repository Status
+## Run it
 
-This project was originally developed and executed within the Lightning AI environment. As a result, certain implementation patterns, execution flow, and syntax conventions may differ from standard standalone Python projects or local development setups.
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt          # pick the right PyTorch build for your GPU first
+python -m robuscan.app                   # scanner UI
+python -m caat.evaluate --checkpoint checkpoints/resnet18_cifar10_pgd_at.pth --name PGD-AT
+python -m pcsd.train_pcsd --model pcsd --epochs 20
+python -m experiments.e1_v2_gse_sli --n_images 200
+```
 
-Some configuration files and runtime assumptions were designed specifically around the original Lightning AI workspace structure.
+Data and checkpoints live under the repo (`data/`, `checkpoints/`) by default. Set `WAVEFENCE_ROOT` to keep them somewhere else. Datasets and weights are not in git.
 
-Before running locally, users may need to:
+## Layout
 
-Update hardcoded paths in caat/config.py
-Modify environment-specific directory references
-Adjust dataset/model paths for their local system
+```text
+caat/          classifiers, attacks, spectral metrics, training and evaluation
+pcsd/          profile-conditioned spectral denoiser
+robuscan/      Gradio scanner
+experiments/   experiment runners and plots
+results/       saved evaluation JSONs
+figures/       generated plots
+reports/       full write-up (dip_combined_report.pdf)
+```
 
-In particular, the current configuration references:
+## Related
 
-/teamspace/studios/this_studio
+[Blind-Spectral-Defense](https://github.com/srioo10/Blind-Spectral-Defense) is the companion project: instead of a learned denoiser, it picks one of four classic filters per image by matching the filter to the estimated attack spectrum.
 
-which is specific to the original Lightning AI runtime environment and should be replaced with appropriate local paths.
+## Limits
 
+- Correlation results use 7 models, and most of them have near-zero PGD accuracy, so read MeanLip as a strong lead rather than a settled benchmark.
+- The denoiser was evaluated against attacks on the classifier alone. An attacker who also targets the denoiser is a harder test.
+- `results/` also holds an earlier line of work (PRI/VCI scores, CAAT models); the report in `reports/` separates the two.
 
-## Limitations
+Full details: [`reports/dip_combined_report.pdf`](reports/dip_combined_report.pdf).
 
-- Some scripts are tied to local/Lightning paths through `caat/config.py`.
-- Large datasets and weights are not included in Git and must be downloaded or generated.
-- Result files mix an earlier PRI/VCI line of work with a later GSE/MeanLip line; the final report separates them.
-- use `reports/dip_combined_report.pdf` for any furthur clarifications.
-
-## Author
-
-Sooraj S
+Sooraj S · MIT licensed

@@ -3,11 +3,13 @@ config.py — Central configuration for the entire project.
 Lightning / local compatible version
 """
 
+import os
 from pathlib import Path
 import torch
 
-# ── Paths (FIXED for Lightning) ───────────────────────────────────────────────
-PROJECT_ROOT = Path("/teamspace/studios/this_studio")
+# ── Paths ─────────────────────────────────────────────────────────────────────
+# Repo root by default; set WAVEFENCE_ROOT to keep data/checkpoints elsewhere.
+PROJECT_ROOT = Path(os.environ.get("WAVEFENCE_ROOT", Path(__file__).resolve().parent.parent))
 
 DATA_DIR       = PROJECT_ROOT / "data"
 CHECKPOINT_DIR = PROJECT_ROOT / "checkpoints"
