@@ -32,18 +32,43 @@ All numbers come from the JSON files in `results/evaluation/`.
 
 <img width="1600" height="1199" alt="image" src="https://github.com/user-attachments/assets/df782413-8d49-49bd-8a32-599b4971b785" />
 
+## Install
+
+Needs Python 3.10 or newer. Install the PyTorch build for your machine first (see pytorch.org), then:
+
+```bash
+git clone https://github.com/srioo10/WaveFence.git
+cd WaveFence
+python -m venv .venv && source .venv/bin/activate
+pip install -e .
+```
+
+Install it editable (`-e`): data, checkpoints and results are kept next to the code. Set `WAVEFENCE_ROOT` to keep
+them somewhere else. Datasets and weights are not in git.
+
 ## Run it
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt          # pick the right PyTorch build for your GPU first
-python -m robuscan.app                   # scanner UI
+robuscan                                 # scanner UI on http://127.0.0.1:7860
 python -m caat.evaluate --checkpoint checkpoints/resnet18_cifar10_pgd_at.pth --name PGD-AT
 python -m pcsd.train_pcsd --model pcsd --epochs 20
 python -m experiments.e1_v2_gse_sli --n_images 200
 ```
 
-Data and checkpoints live under the repo (`data/`, `checkpoints/`) by default. Set `WAVEFENCE_ROOT` to keep them somewhere else. Datasets and weights are not in git.
+RobuScan downloads the CIFAR-10 test set (about 170 MB) on first start. It listens on localhost only; set
+`ROBUSCAN_HOST=0.0.0.0` to share it on your network. It only accepts CIFAR-10 ResNet18 checkpoints.
+
+Training and the experiments need a GPU to finish in reasonable time.
+
+## Tests
+
+```bash
+pip install -e '.[test]'
+python -m pytest
+```
+
+The tests run the scoring pipeline on a random model and random images, on CPU, with no downloads. CI runs them
+on every push. They do not reproduce the numbers above; those need the datasets, checkpoints and a GPU.
 
 ## Layout
 
@@ -69,4 +94,10 @@ reports/       full write-up (dip_combined_report.pdf)
 
 Full details: [`reports/dip_combined_report.pdf`](reports/dip_combined_report.pdf).
 
-Sooraj S · MIT licensed
+## Status
+
+Version 1.0.0. The research is finished and written up in `reports/`. See [CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). By Sooraj S.

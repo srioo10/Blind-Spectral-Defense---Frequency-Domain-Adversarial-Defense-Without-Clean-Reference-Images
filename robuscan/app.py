@@ -176,7 +176,9 @@ def run_scan(checkpoint_file, model_name):
         sample_key = next(iter(sd.keys()))
         if not sample_key.startswith("model."):
             sd = {f"model.{k}": v for k, v in sd.items()}
-        model.load_state_dict(sd, strict=False)
+        missing = model.load_state_dict(sd, strict=False).missing_keys
+        if missing:  # a non-ResNet18 checkpoint would otherwise be graded with random weights
+            return f"⚠️ Not a CIFAR-10 ResNet18 checkpoint: {len(missing)} weights missing (e.g. {missing[0]})", None, ""
         model.eval()
 
         # Run scan
@@ -318,12 +320,16 @@ def build_app():
         | Grade B | MeanLip < 0.080 | Moderate robustness |
         | Grade F | MeanLip > 0.200 | Undefended |
 
-        *Validated on CIFAR-10 ResNet18 — Spearman ρ=−0.788, p=0.035 vs PGD-10 accuracy*
+        *Validated across 7 ImageNette models — Spearman ρ=−0.788, p=0.035 vs PGD-10 accuracy*
         """)
 
     return app
 
 
+def main():
+    # localhost only: the app loads uploaded checkpoints, so don't expose it to the network by default
+    build_app().launch(share=False, server_name=os.environ.get("ROBUSCAN_HOST", "127.0.0.1"), server_port=7860)
+
+
 if __name__ == "__main__":
-    app = build_app()
-    app.launch(share=False, server_name="0.0.0.0", server_port=7860)
+    main()

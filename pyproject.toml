@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wavefence"
+version = "1.0.0"
+description = "Attack-free robustness scoring for image classifiers from frequency-band sensitivity, plus a spectral denoiser and a scanner app"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2", "torchvision>=0.17", "numpy>=1.24,<3", "scipy>=1.10", "matplotlib>=3.7", "tqdm>=4.66",
+    "gradio>=4.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+robuscan = "robuscan.app:main"
+
+[tool.setuptools]
+packages = ["caat", "pcsd", "robuscan", "experiments"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
