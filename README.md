@@ -96,7 +96,7 @@ Full details: [`reports/dip_combined_report.pdf`](reports/dip_combined_report.pd
 
 ## Status
 
-Version 1.0.0. The research is finished and written up in `reports/`. See [CHANGELOG.md](CHANGELOG.md).
+The research is finished and written up in `reports/`.
 
 ## Licence
 
